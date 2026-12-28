@@ -1,0 +1,146 @@
+package com.razorpay.merchant_service.security;
+
+
+import com.razorpay.common_lib.context.MerchantContext;
+import com.razorpay.common_lib.exception.RateLimitException;
+import com.razorpay.common_lib.ratelimit.RateLimitResult;
+import com.razorpay.common_lib.ratelimit.RateLimiter;
+import com.razorpay.merchant_service.cache.ApiKeyCache;
+import com.razorpay.merchant_service.cache.ApiKeyCacheEntry;
+import com.razorpay.merchant_service.entity.ApiKey;
+import com.razorpay.merchant_service.repository.ApiKeyRepository;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.coyote.BadRequestException;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.List;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+@FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
+public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
+
+//    app:
+//    rate-limit:
+//    method: fixed
+//    use-case:
+//    api-key:
+//    request-per-minute: 2
+    @Value("app.rate-limit.use-case.api-key.request-per-minute:60")
+    int requestPerMinute;
+
+    static String BASIC_PREFIX = "Basic ";
+    ApiKeyRepository apiKeyRepository;
+    BCryptPasswordEncoder BCRYPT = new BCryptPasswordEncoder();
+    MerchantContext merchantContext;
+    HandlerExceptionResolver handlerExceptionResolver;
+    ApiKeyCache apiKeyCache;
+
+    RateLimiter rateLimiter;
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
+        log.info("Incoming Request: {}", request.getRequestURI());
+
+        try {
+            String header = request.getHeader("Authorization");
+            if (header == null || !header.startsWith(BASIC_PREFIX)) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            String[] credentials = decode(header);
+            if (credentials == null){
+                throw new BadRequestException("Malformed Api Key Header");
+            }
+
+            String keyId = credentials[0];
+            String rawSecret = credentials[1];
+
+            ApiKeyCacheEntry apiKeyEntry = apiKeyCache.get(keyId)
+                    .orElseGet(() -> loadAndCache(keyId));
+
+//            ApiKey apiKey = apiKeyRepository.findByKeyId(keyId)
+//                    .orElseThrow(() -> new BadCredentialsException("Invalid or missing apikey"));
+
+            if (apiKeyEntry != null && apiKeyEntry.enabled() && !secretMatches(rawSecret, apiKeyEntry)) {
+                throw new BadRequestException("Invalid or missing api key");
+            }
+
+            RateLimitResult rateLimitResult = rateLimiter.check("apikey"+keyId, requestPerMinute, 60);
+
+            if (!rateLimitResult.isAllowed()) {
+                log.warn("Too many request keyId {}", keyId);
+                throw new RateLimitException("Too many request", rateLimitResult.retryAfterSecond());
+            }
+
+            response.setHeader("X-RateLimit-Limit", String.valueOf(requestPerMinute));
+            response.setHeader("X-RateLimit-remaining", String.valueOf(rateLimitResult.remaining()));
+
+            var auth = new UsernamePasswordAuthenticationToken(keyId, null,
+                    List.of(new SimpleGrantedAuthority("API_KEY"))
+            );
+            SecurityContextHolder.getContext().setAuthentication(auth);
+
+            merchantContext.setMerchantId(apiKeyEntry.merchantId());
+            merchantContext.setKeyId(apiKeyEntry.keyId());
+
+            filterChain.doFilter(request, response);
+        } catch (Exception e) {
+            handlerExceptionResolver.resolveException(request, response, null, e);
+        }
+    }
+
+    private ApiKeyCacheEntry loadAndCache(String kayId) {
+        ApiKey apiKey = apiKeyRepository.findByKeyId(kayId).orElse(null);
+        if (apiKey == null) return null;
+
+        ApiKeyCacheEntry entry = new ApiKeyCacheEntry(
+                apiKey.getKeyId(), apiKey.getKeySecretHash(),
+                apiKey.getPreviousKeySecretHash(), apiKey.getGracePeriodExpiresAt(),
+                apiKey.getMerchant().getId(), apiKey.getEnvironment(),
+                apiKey.isEnabled()
+        );
+
+        apiKeyCache.put(kayId, entry);
+        return entry;
+    }
+
+
+    private boolean secretMatches(String rawSecret, ApiKeyCacheEntry apiKey) {
+        if (BCRYPT.matches(rawSecret, apiKey.keySecretHash())){
+            return true;
+        }
+
+
+        return apiKey.isGracePeriodExpiresAt() &&
+                apiKey.previousKeySecretHash() != null
+                && BCRYPT.matches(rawSecret, apiKey.previousKeySecretHash());
+    }
+
+    private String[] decode(String header) {
+        String encoded = header.substring(BASIC_PREFIX.length());
+        String decoded = new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
+        int colon = decoded.indexOf(":");
+        if (colon < 1) return null;
+        return new String[]{decoded.substring(0, colon), decoded.substring(colon+1)};
+    }
+}

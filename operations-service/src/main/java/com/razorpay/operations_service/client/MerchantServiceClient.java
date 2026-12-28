@@ -1,0 +1,27 @@
+package com.razorpay.operations_service.client;
+
+import com.razorpay.common_lib.dto.PaymentSettlementView;
+import com.razorpay.common_lib.dto.SettlementBankDetails;
+import com.razorpay.common_lib.dto.WebhookTarget;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@FeignClient(name = "merchant-service", path = "/internal/merchants")
+public interface MerchantServiceClient {
+
+    @GetMapping("/{merchantId}/webhook-targets")
+    List<WebhookTarget> getActiveConfigsForEvent(@PathVariable UUID merchantId,
+                                                 @RequestParam String eventType);
+
+
+    @GetMapping("/active-ids")
+    List<UUID> listActiveMerchantIds();
+
+    @GetMapping("/{merchantId}/settlement-bank-details")
+    SettlementBankDetails getSettlementBankDetails(@PathVariable UUID merchantId);
+
+
+}

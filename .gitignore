@@ -1,0 +1,119 @@
+# ==============================
+# Environment & Secrets
+# ==============================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+credentials/
+
+# ==============================
+# Java & Maven
+# ==============================
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.log
+hs_err_pid*
+replay_pid*
+
+# Maven Wrapper (keep wrapper files)
+# mvnw
+# mvnw.cmd
+# .mvn/wrapper/
+
+# ==============================
+# Spring Boot
+# ==============================
+application-local.yml
+application-local.yaml
+application-dev.yml
+application-dev.yaml
+application-prod-local.yml
+application-prod-local.yaml
+
+# ==============================
+# IntelliJ IDEA
+# ==============================
+.idea/
+*.iml
+out/
+
+# ==============================
+# Eclipse / STS
+# ==============================
+.project
+.classpath
+.settings/
+
+# ==============================
+# VS Code
+# ==============================
+.vscode/
+
+# ==============================
+# OS Files
+# ==============================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==============================
+# Docker
+# ==============================
+docker-compose.override.yml
+.docker/
+
+# ==============================
+# Node / React
+# ==============================
+node_modules/
+dist/
+build/
+coverage/
+.npm/
+.eslintcache
+.vite/
+
+# ==============================
+# Testing
+# ==============================
+test-results/
+surefire-reports/
+*.exec
+
+# ==============================
+# Database / Storage
+# ==============================
+*.sqlite
+*.sqlite3
+*.db
+data/
+pgdata/
+minio-data/
+
+# ==============================
+# Temporary Files
+# ==============================
+tmp/
+temp/
+*.tmp
+*.swp
+*.bak
+*.orig
+
+# ==============================
+# Terraform (if applicable)
+# ==============================
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
