@@ -8,10 +8,10 @@ spring:
         git:
           uri: https://github.com/Manish0085/distributed-razorpay-config.git
           username: Manish0085
-          password: sdfghjkloiuytr
+          password: qwertyuiopkmnbgfds
           default-label: main
 
-  server.port: 8888
+server.port: 8888
 
 
 
