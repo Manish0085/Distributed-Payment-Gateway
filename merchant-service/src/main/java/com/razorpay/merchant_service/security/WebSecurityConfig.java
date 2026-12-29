@@ -26,8 +26,6 @@ public class WebSecurityConfig {
 
     IdempotencyFilter idempotencyFilter;
 
-
-
     @Bean
     public PasswordEncoder passwordEncoder () {
         return new BCryptPasswordEncoder();

@@ -12,7 +12,7 @@ import java.util.Date;
 import java.util.UUID;
 
 @Component
-public class JwtUtil {
+public class  JwtUtil {
 
     @Value("${jwt.secret-key}")
     private String secretKey;

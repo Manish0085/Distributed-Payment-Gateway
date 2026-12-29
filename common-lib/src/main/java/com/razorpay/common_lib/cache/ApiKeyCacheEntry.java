@@ -1,4 +1,4 @@
-package com.razorpay.merchant_service.cache;
+package com.razorpay.common_lib.cache;
 
 
 import com.razorpay.common_lib.enums.Environment;
