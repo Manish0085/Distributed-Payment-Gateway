@@ -32,18 +32,17 @@ public class SettlementTransactionExecutor {
     private final static double FEE_RATE = 0.02;
     private final static double GST_RATE = 0.18;
 
-    private final PaymentServiceClient paymentServiceClient;
     private final SettlementRepository settlementRepository;
     private final SettlementPaymentRepository settlementPaymentRepository;
-    private final MerchantServiceClient merchantServiceClient;
     private final BankTransferProcessor bankTransferProcessor;
     // TODO: publisher inside it's own db
     private final OutboxEventPublisher outboxEventPublisher;
+    private final SettlementIntegrationGateway settlementIntegrationGateway;
 
     @Transactional
     public void processForMerchant(UUID merchantId, Instant settlementDate) {
 
-        List<PaymentSettlementView> unsettledPayments = paymentServiceClient.findUnsettledCaptured(merchantId);
+        List<PaymentSettlementView> unsettledPayments = settlementIntegrationGateway.findUnsettledCaptured(merchantId);
         if (unsettledPayments.isEmpty()) return;
 
         log.info("Processing {} unsettled payments for merchantId: {} on dat: {}", unsettledPayments.size(), merchantId, settlementDate);
@@ -92,7 +91,7 @@ public class SettlementTransactionExecutor {
 //                    .toList();
 //            paymentServiceClient.markSettled(paymentIds);
 
-            SettlementBankDetails settlementBankDetails = merchantServiceClient.getSettlementBankDetails(merchantId);
+            SettlementBankDetails settlementBankDetails = settlementIntegrationGateway.getSettlementBankDetails(merchantId);
             // call the bankTransferService to transfer the net amount to merchant settlement bank details
 
             BankTransferResult bankTransferResult = bankTransferProcessor.initiate(settlement.getId(), merchantId, netAmount,
@@ -133,7 +132,7 @@ public class SettlementTransactionExecutor {
                     .map(SettlementPayment::getId)
                     .map(SettlementPaymentId::getPaymentId)
                     .toList();
-            paymentServiceClient.markSettled(paymentIds);
+            settlementIntegrationGateway.markSettled(paymentIds);
 
             log.info("Settlement Processed  successfully, settlementId: {}", settlementId);
             outboxEventPublisher.publish(EventAggregateType.SETTLEMENT, settlementId,
