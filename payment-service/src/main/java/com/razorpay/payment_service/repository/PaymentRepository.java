@@ -1,6 +1,7 @@
 package com.razorpay.payment_service.repository;
 
 
+import aj.org.objectweb.asm.commons.Remapper;
 import com.razorpay.common_lib.enums.PaymentStatus;
 import com.razorpay.payment_service.entity.OrderRecord;
 import com.razorpay.payment_service.entity.Payment;
@@ -36,5 +37,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Payment p where p.merchantId = :merchantId and p.payment_status = :status and p.settledAt is null")
     List<Payment> findByMerchantIdAndPaymentStatusForUpdate(UUID merchantId, PaymentStatus status);
+
+    Optional<Payment> findByMerchantIdAndIdempotencyKey(UUID merchantId, String idempotencyKey);
 
 }

@@ -53,12 +53,19 @@ public class PaymentServiceImpl implements PaymentService {
 
 
     @Override
-    public PaymentResponse initiate(UUID merchantId, PaymentInitRequest request){
+    public PaymentResponse initiate(UUID merchantId, PaymentInitRequest request, String idempotencyKey){
 //        OrderRecord order = orderRepository.findByIdAndMerchantId(request.orderId(), merchantId)
 //                .orElseThrow(() -> new ResourceNotFoundException("ORDER_NOT_FOUND", "Order with id " + request.orderId() + " not found"));
 
+        if (idempotencyKey != null) {
+            var existing = paymentAuthorizationRecorder.findExistingAttempt(merchantId, idempotencyKey);
+            if (existing.isPresent()) {
+                log.info("Idempotency replay for paymentId: {}", existing.get().id());
+                return existing.get();
+            }
+        }
 
-        Payment payment = paymentAuthorizationRecorder.recordPayment(merchantId, request);
+        Payment payment = paymentAuthorizationRecorder.recordPayment(merchantId, request, idempotencyKey);
 
 
         PaymentRequest paymentRequest = new PaymentRequest(

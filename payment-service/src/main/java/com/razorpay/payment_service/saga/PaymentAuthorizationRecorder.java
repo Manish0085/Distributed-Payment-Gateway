@@ -21,7 +21,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.xml.transform.sax.SAXResult;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -37,7 +39,7 @@ public class PaymentAuthorizationRecorder {
     private final PaymentMapper paymentMapper;
 
     @Transactional
-    public Payment recordPayment(UUID merchantId, PaymentInitRequest request) {
+    public Payment recordPayment(UUID merchantId, PaymentInitRequest request, String idempotencyKey) {
         OrderRecord order = orderRepository.findByIdAndMerchantIdForUpdate(request.orderId(), merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("ORDER_NOT_FOUND", "Order with id " + request.orderId() + " not found"));
 
@@ -55,6 +57,7 @@ public class PaymentAuthorizationRecorder {
                 .amount(order.getAmount())
                 .paymentStatus(PaymentStatus.CREATED)
                 .method(request.method())
+                .idempotencyKey(idempotencyKey != null? idempotencyKey: UUID.randomUUID().toString())
                 .methodDetails(request.methodDetails())
                 .build();
 
@@ -106,6 +109,12 @@ public class PaymentAuthorizationRecorder {
         log.info("Successfully applied Gateway result for paymentId={}", paymentId);
 
         return paymentMapper.toResponse(payment);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<PaymentResponse> findExistingAttempt(UUID merchantId, String idempotencyKey) {
+        return paymentRepository.findByMerchantIdAndIdempotencyKey(merchantId, idempotencyKey)
+                .map(paymentMapper::toResponse);
     }
 
     private void publishStatusEvent(Payment payment, String eventType) {
