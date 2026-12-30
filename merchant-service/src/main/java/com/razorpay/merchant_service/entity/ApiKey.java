@@ -65,7 +65,7 @@ public class ApiKey extends BaseEntity {
 
     @NotBlank
     @Pattern(regexp = "^[0-9a-f]{64}$")
-    @Column(name = "key_secret_hash", length = 100)
+    @Column(name = "previous_key_secret_hash", length = 100)
     String previousKeySecretHash;
 
     @NotNull

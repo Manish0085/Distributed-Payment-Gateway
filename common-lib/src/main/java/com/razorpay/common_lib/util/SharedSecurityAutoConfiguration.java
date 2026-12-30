@@ -5,6 +5,7 @@ import com.razorpay.common_lib.context.MerchantContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ScopedProxyMode;
 import org.springframework.security.crypto.encrypt.BytesEncryptor;
@@ -20,8 +21,14 @@ public class SharedSecurityAutoConfiguration {
     }
 
     @Bean
-//    @ConditionalOnProperties(value = "vault.master-key")
-    private BytesEncryptor bytesEncryptor(@Value("${vault.master-key}")String masterKey) {
+    @ConditionalOnProperty(name = "vault.master-key")
+    private BytesEncryptor masterKeyEncryptor(@Value("${vault.master-key}")String masterKey) {
+        return new AesEncryptionConfig().masterKeyEncrypter(masterKey);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "webhook.secret-encryption-key")
+    private BytesEncryptor webhookKeyEncryptor(@Value("${webhook.secret-encryption-key}")String masterKey) {
         return new AesEncryptionConfig().masterKeyEncrypter(masterKey);
     }
 

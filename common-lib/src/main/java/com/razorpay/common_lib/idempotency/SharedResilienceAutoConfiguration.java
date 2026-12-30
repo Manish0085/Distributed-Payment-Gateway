@@ -1,9 +1,11 @@
 package com.razorpay.common_lib.idempotency;
 
 import aj.org.objectweb.asm.Handle;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.razorpay.common_lib.cache.ApiKeyCache;
+import com.razorpay.common_lib.cache.RedisApiKeyCache;
 import com.razorpay.common_lib.context.MerchantContext;
-import com.razorpay.common_lib.ratelimit.FixedWindowRateLimiter;
-import com.razorpay.common_lib.ratelimit.RateLimiter;
+import com.razorpay.common_lib.ratelimit.*;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,8 +36,25 @@ public class SharedResilienceAutoConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "app.rate-limit.method", havingValue = "fixed")
-    public RateLimiter rateLimiter(StringRedisTemplate stringRedisTemplate) {
+    public RateLimiter fixedWindowRateLimiter(StringRedisTemplate stringRedisTemplate) {
         return new FixedWindowRateLimiter(stringRedisTemplate);
+    }
+
+    @Bean
+    public ApiKeyCache apiKeyCache(StringRedisTemplate stringRedisTemplate, ObjectMapper objectMapper) {
+        return new RedisApiKeyCache(stringRedisTemplate, objectMapper);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "app.rate-limit.method", havingValue = "sliding")
+    public RateLimiter slidingWindowRateLimiter(StringRedisTemplate stringRedisTemplate) {
+        return new SlidingWindowRateLimiter(stringRedisTemplate);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "app.rate-limit.method", havingValue = "token")
+    public RateLimiter tokenBucketLuaLimiter(StringRedisTemplate stringRedisTemplate) {
+        return new TokenBucketLuaLimiter(stringRedisTemplate);
     }
 
 

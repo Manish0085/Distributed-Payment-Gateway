@@ -16,6 +16,7 @@ import com.razorpay.payment_service.mapper.PaymentMapper;
 import com.razorpay.payment_service.outbox.OutboxEventPublisher;
 import com.razorpay.payment_service.repository.OrderRepository;
 import com.razorpay.payment_service.repository.PaymentRepository;
+import com.razorpay.payment_service.saga.PaymentAuthorizationRecorder;
 import com.razorpay.payment_service.service.PaymentService;
 import com.razorpay.payment_service.statemachine.PaymentTransitionService;
 import lombok.AccessLevel;
@@ -48,79 +49,37 @@ public class PaymentServiceImpl implements PaymentService {
     PaymentGatewayRouter paymentGatewayRouter;
 
     OutboxEventPublisher eventPublisher;
+    PaymentAuthorizationRecorder paymentAuthorizationRecorder;
 
 
     @Override
-    @Transactional
     public PaymentResponse initiate(UUID merchantId, PaymentInitRequest request){
 //        OrderRecord order = orderRepository.findByIdAndMerchantId(request.orderId(), merchantId)
 //                .orElseThrow(() -> new ResourceNotFoundException("ORDER_NOT_FOUND", "Order with id " + request.orderId() + " not found"));
 
-        OrderRecord order = orderRepository.findByIdAndMerchantIdForUpdate(request.orderId(), merchantId)
-                .orElseThrow(() -> new ResourceNotFoundException("ORDER_NOT_FOUND", "Order with id " + request.orderId() + " not found"));
 
+        Payment payment = paymentAuthorizationRecorder.recordPayment(merchantId, request);
 
-        if (order.getOrderStatus() != OrderStatus.CREATED && order.getOrderStatus() != OrderStatus.ATTEMPTED) {
-            throw new BusinessRuleViolationException("INVALID_ORDER_STATE", "Cannot initiate payment for order status " + order.getOrderStatus());
-        }
-
-        order.setOrderStatus(OrderStatus.ATTEMPTED);
-        order.setAttempts(order.getAttempts()+1);
-
-        Payment payment = Payment.builder()
-                .order(order)
-                .merchantId(merchantId)
-                .amount(order.getAmount())
-                .paymentStatus(PaymentStatus.CREATED)
-                .method(request.method())
-                .methodDetails(request.methodDetails())
-                .build();
-
-
-
-        payment = paymentRepository.save(payment);
 
         PaymentRequest paymentRequest = new PaymentRequest(
                 payment.getId(),
                 request.orderId(),
                 merchantId,
-                order.getAmount(),
+                payment.getAmount(),
                 request.method(),
                 request.methodDetails()
         );
 
-        paymentTransitionService.apply(payment, PaymentEvent.AUTHORIZE_ATTEMPT);
-        PaymentResult result = gatewayRouter.initiate(paymentRequest);
-
-
-        switch (result) {
-            case PaymentResult.Pending pending -> payment.setProcessorReference(pending.registrationRef());
-            case PaymentResult.Failure failure -> {
-//                payment.setPaymentStatus(PaymentStatus.FAILED);
-                paymentTransitionService.apply(payment, PaymentEvent.AUTHORIZE_FAIL);
-                payment.setErrorCode(failure.errorCode());
-                payment.setErrorDescription(failure.description());
-            }
-            case PaymentResult.Success success-> {
-
-            }
+        PaymentResult result;
+        try {
+            result = paymentGatewayRouter.initiate(paymentRequest);
+        } catch (Exception e) {
+            paymentAuthorizationRecorder.compensateAuthorizationFailure(payment.getId(),
+                    "PAYMENT_GATEWAY_ROUTER_UNREACHABLE", e.getMessage());
         }
 
-        payment = paymentRepository.save(payment);
-        orderRepository.save(order);
+        return paymentAuthorizationRecorder.applyGatewayResult(payment.getId(), result);
 
-        // TODO: send an outbox (kafka event)
-        eventPublisher.publish(EventAggregateType.PAYMENT, payment.getId(),"PAYMENT_CREATED",
-                Map.of("orderId", order.getId().toString(),
-                        "paymentId", payment.getId().toString(),
-                        "merchantId", merchantId.toString(),
-                        "paymentStatus", payment.getPaymentStatus().name(),
-                        "amountUnits", payment.getAmount(),
-                        "amountCurrency", payment.getAmount().getCurrency(),
-                        "paymentMethod", payment.getMethod())
-        );
-
-        return paymentMapper.toResponse(payment);
     }
 
     @Override
