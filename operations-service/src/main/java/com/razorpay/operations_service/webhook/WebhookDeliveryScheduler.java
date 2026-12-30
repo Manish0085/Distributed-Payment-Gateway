@@ -9,6 +9,7 @@ import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.apache.catalina.Executor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -44,6 +45,7 @@ public class WebhookDeliveryScheduler {
     private int batchSize;
 
     @Scheduled(fixedDelay = 1000)
+    @SchedulerLock(name = "operations-service-webhook-delivery-poll-and-deliver", lockAtMostFor = "10s", lockAtLeastFor = "1s")
     public void pollAndDeliver() {
         Set<UUID> due = retryQueue.pollDue(batchSize);
         if (due.isEmpty()) return;
@@ -58,6 +60,7 @@ public class WebhookDeliveryScheduler {
     }
 
     @Scheduled(fixedDelay = 10000)
+    @SchedulerLock(name = "operations-service-webhook-delivery-reconcile-found-db", lockAtMostFor = "10s", lockAtLeastFor = "1s")
     public void reconcileFromDatabase() {
         Instant now = Instant.now();
         List<WebhookEvent> due = eventRepository.findByStatusAndNextRetryAtBefore(WebhookEventStatus.PENDING, now);

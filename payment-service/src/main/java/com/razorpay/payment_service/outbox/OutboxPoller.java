@@ -7,6 +7,7 @@ import com.razorpay.common_lib.enums.OutboxStatus;
 import com.razorpay.payment_service.repository.OutboxEventRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -25,6 +26,7 @@ public class OutboxPoller {
     private final KafkaProperties kafkaProperties;
 
     @Scheduled(fixedDelay = 5000)
+    @SchedulerLock(name = "payment-service-outbox-pollar", lockAtMostFor = "1m", lockAtLeastFor = "1s")
     public void poll() {
 
 

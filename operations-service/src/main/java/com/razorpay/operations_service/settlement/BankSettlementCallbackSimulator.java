@@ -7,6 +7,7 @@ import com.razorpay.operations_service.entity.Settlement;
 import com.razorpay.operations_service.repository.SettlementRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +23,7 @@ public class BankSettlementCallbackSimulator {
     private final String UTR_PREFIX = "UTR_";
 
     @Scheduled(fixedDelayString = "5000")
+    @SchedulerLock(name = "operations-service-bank-settlement-simulator", lockAtMostFor = "2h", lockAtLeastFor = "1m")
     public void process() {
         List<Settlement> settlements = settlementRepository.findByStatus(SettlementStatus.TRANSFER_PENDING);
 
