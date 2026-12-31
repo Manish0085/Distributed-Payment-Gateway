@@ -17,7 +17,9 @@ public record ApiKeyCacheEntry(
 
 ) {
 
-    public boolean isGracePeriodExpiresAt() {
+    public boolean isInGracePeriod() {
         return gracePeriodExpiresAt  != null && Instant.now().isBefore(gracePeriodExpiresAt);
     }
+
+
 }

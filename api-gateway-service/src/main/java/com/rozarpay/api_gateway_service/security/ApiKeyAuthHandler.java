@@ -6,26 +6,24 @@ import com.razorpay.common_lib.exception.RateLimitException;
 import com.razorpay.common_lib.ratelimit.RateLimitResult;
 import com.razorpay.common_lib.ratelimit.RateLimiter;
 import com.rozarpay.api_gateway_service.client.ApiKeyLookupClient;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.coyote.BadRequestException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.servlet.HandlerExceptionResolver;
+
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.Base64;
-import java.util.List;
 import java.util.Map;
+
 
 @Component
 @RequiredArgsConstructor
@@ -43,7 +41,10 @@ public class ApiKeyAuthHandler {
     int requestPerMinute;
 
     static String BASIC_PREFIX = "Basic ";
+    static String SECRET_VERIFY_PREFIX = "apikey:secret-verified:";
+    static Duration SECRET_VERIFY_TTL = Duration.ofSeconds(30);
     BCryptPasswordEncoder BCRYPT = new BCryptPasswordEncoder();
+    StringRedisTemplate stringRedisTemplate;
 
     ApiKeyCache apiKeyCache;
     ApiKeyLookupClient apiKeyLookupClient;
@@ -82,6 +83,7 @@ public class ApiKeyAuthHandler {
     }
 
     private ApiKeyCacheEntry loadAndCache(String keyId) {
+
         try {
             ApiKeyCacheEntry entry = apiKeyLookupClient.findById(keyId);
             apiKeyCache.put(keyId, entry);
@@ -93,15 +95,43 @@ public class ApiKeyAuthHandler {
     }
 
 
-    private boolean secretMatches(String rawSecret, ApiKeyCacheEntry apiKey) {
-        if (BCRYPT.matches(rawSecret, apiKey.keySecretHash())){
-            return true;
+    private boolean secretMatches(String rawSecret, ApiKeyCacheEntry entry) {
+
+        String cacheKey = SECRET_VERIFY_PREFIX + entry.keyId() + ":" + entry.keySecretHash() + ":" + sha256(rawSecret);
+
+        try {
+            if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(cacheKey))) {
+                return true;
+            }
+        } catch (Exception e) {
+            log.warn("Secret verification cache read failed, keyId: {}", entry.keyId());
+        }
+
+        boolean matches = BCRYPT.matches(rawSecret, entry.keySecretHash())
+                || (entry.isInGracePeriod() &&
+                entry.previousKeySecretHash() != null &&
+                BCRYPT.matches(rawSecret, entry.previousKeySecretHash()));
+
+        if (matches){
+            try {
+                stringRedisTemplate.opsForValue().set(cacheKey, "true", SECRET_VERIFY_TTL);
+            } catch (Exception e) {
+                log.warn("Secret verification cache put failed, keyId={}", entry.keyId());
+            }
         }
 
 
-        return apiKey.isGracePeriodExpiresAt() &&
-                apiKey.previousKeySecretHash() != null
-                && BCRYPT.matches(rawSecret, apiKey.previousKeySecretHash());
+        return matches;
+    }
+
+    public String sha256(String value) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
+
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 
     private String[] decodeBasic(String header) {

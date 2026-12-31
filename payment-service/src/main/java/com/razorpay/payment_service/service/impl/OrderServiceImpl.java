@@ -26,6 +26,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -47,12 +48,13 @@ public class OrderServiceImpl implements OrderService {
     CustomerServiceClient customerServiceClient;
 
     OutboxEventPublisher eventPublisher;
+    OrderPersistenceService orderPersistenceService;
 
-    @Value("${payment.order.default-order-expiry-seconds:1800}")
-    private final int defaultOrderExpirySeconds;
+    @Value("${payment.order.default-order-expiry-seconds:30}")
+    private final int defaultOrderExpiryMinutes;
     @Override
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @CircuitBreaker(name = "merchant-service")
     @Retry(name = "merchant-service")
     public OrderResponse create(UUID merchantId, CreateOrderRequest request) {
@@ -70,29 +72,9 @@ public class OrderServiceImpl implements OrderService {
             );
         }
 
-        OrderRecord order = OrderRecord.builder()
-                .receipt(request.receipt())
-                .amount(request.money())
-                .notes(request.notes())
-                .merchantId(merchantId)
-                .customerId(customerId)
-                .orderStatus(OrderStatus.CREATED)
-                .expiresAt(request.expiresAt() != null? request.expiresAt(): Instant.now().plusSeconds(defaultOrderExpirySeconds))
-                .build();
 
-        order = orderRepository.save(order);
 
-        eventPublisher.publish(EventAggregateType.ORDER, order.getId(),"ORDER_CREATED",
-                Map.of("orderId", order.getId(),
-                        "merchantId", order.getMerchantId(),
-                        "orderStatus", order.getOrderStatus().name(),
-                        "amountUnits", order.getAmount(),
-                        "amountCurrency", order.getAmount().getCurrency())
-        );
-        return new OrderResponse(order.getId(), order.getMerchantId(), order.getCustomerId(),
-                order.getReceipt(), order.getAmount(),
-                order.getOrderStatus(), order.getAttempts(), order.getNotes(),
-                order.getExpiresAt(), null);
+        return orderPersistenceService.persist(merchantId, request, customerId, defaultOrderExpiryMinutes);
     }
 
     @Override
