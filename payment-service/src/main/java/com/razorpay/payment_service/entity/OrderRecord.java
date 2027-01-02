@@ -1,9 +1,9 @@
 package com.razorpay.payment_service.entity;
 
-
 import com.razorpay.common_lib.entity.BaseEntity;
 import com.razorpay.common_lib.entity.Money;
 import com.razorpay.common_lib.enums.OrderStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -18,14 +18,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * A request by a merchant to collect a fixed amount from a customer.
- * Payments are attempted against an order.
- *
- * <p>Amount and currency are immutable after creation. An order moves
- * CREATED -> ATTEMPTED -> PAID, or to EXPIRED / CANCELLED. Transitions are
- * validated in the service layer; the DB only restricts the allowed values.
- */
 @Entity
 @Table(
         name = "order_record",
@@ -41,22 +33,40 @@ import java.util.UUID;
 @NoArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
+@Schema(
+        name = "OrderRecord",
+        description = "Represents a merchant order created to collect a fixed amount from a customer. Payments are attempted against an order."
+)
 public class OrderRecord extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Schema(
+            description = "Unique identifier of the order",
+            example = "550e8400-e29b-41d4-a716-446655440000",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     UUID id;
 
-    /** Owning merchant. Immutable. FK is enforced in the DB. */
     @NotNull
     @Column(name = "merchant_id", nullable = false, updatable = false)
+    @Schema(
+            description = "Unique identifier of the merchant who owns the order",
+            example = "550e8400-e29b-41d4-a716-446655440001",
+            requiredMode = Schema.RequiredMode.REQUIRED,
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     UUID merchantId;
 
     @NotNull
-    @Column(name = "merchant_id")
+    @Column(name = "customer_id")
+    @Schema(
+            description = "Unique identifier of the customer associated with the order",
+            example = "550e8400-e29b-41d4-a716-446655440002",
+            requiredMode = Schema.RequiredMode.REQUIRED
+    )
     UUID customerId;
 
-    /** Order amount in minor units plus ISO-4217 currency. Immutable. */
     @Valid
     @NotNull
     @Embedded
@@ -66,38 +76,67 @@ public class OrderRecord extends BaseEntity {
             @AttributeOverride(name = "currency",
                     column = @Column(name = "currency", nullable = false, updatable = false, length = 3))
     })
+    @Schema(
+            description = "Order amount represented in minor currency units along with its ISO-4217 currency",
+            requiredMode = Schema.RequiredMode.REQUIRED
+    )
     Money amount;
 
-    /** Merchant's own reference (e.g. their invoice number). Unique per merchant when present. */
     @Size(max = 40)
     @Column(length = 40, updatable = false)
+    @Schema(
+            description = "Optional merchant-defined reference, such as an invoice number. Unique per merchant when present.",
+            example = "INV-2027-001",
+            maxLength = 40
+    )
     String receipt;
 
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(name = "order_status", nullable = false, length = 20)
     @Builder.Default
+    @Schema(
+            description = "Current lifecycle status of the order",
+            example = "CREATED",
+            allowableValues = {"CREATED", "ATTEMPTED", "PAID", "EXPIRED", "CANCELLED"},
+            requiredMode = Schema.RequiredMode.REQUIRED,
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     OrderStatus orderStatus = OrderStatus.CREATED;
 
-    /** Number of payment attempts so far. Increment atomically with an UPDATE query. */
     @Min(0)
     @Column(nullable = false)
     @Builder.Default
+    @Schema(
+            description = "Number of payment attempts made against this order",
+            example = "0",
+            minimum = "0",
+            defaultValue = "0",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     int attempts = 0;
 
-    /** Free-form merchant metadata. Max 15 keys; keys up to 64 chars, values up to 256. */
     @Size(max = 15)
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
+    @Schema(
+            description = "Optional merchant-defined metadata. Supports up to 15 key-value pairs, with keys up to 64 characters and values up to 256 characters.",
+            example = "{\"source\":\"website\",\"invoice\":\"INV-2027-001\"}"
+    )
     Map<String, Object> notes;
 
-    /** After this instant the order can no longer be paid. */
     @NotNull
     @Column(name = "expires_at", nullable = false)
+    @Schema(
+            description = "Timestamp after which the order can no longer be paid",
+            example = "2027-01-03T12:30:00Z",
+            requiredMode = Schema.RequiredMode.REQUIRED
+    )
     Instant expiresAt;
 
-
-    /** Single place to decide whether a payment may be started now. */
+    @Schema(
+            description = "Determines whether a payment can be started for this order at the supplied instant"
+    )
     public boolean isPayableAt(Instant now) {
         return (orderStatus == OrderStatus.CREATED || orderStatus == OrderStatus.ATTEMPTED)
                 && now.isBefore(expiresAt);

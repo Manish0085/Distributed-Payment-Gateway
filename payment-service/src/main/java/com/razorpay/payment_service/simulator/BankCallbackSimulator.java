@@ -33,7 +33,7 @@ public class BankCallbackSimulator {
         Instant globalWindow = Instant.now().minusSeconds(1);
 
         List<Payment> candidates =
-                paymentRepository.findByStatusAndCreatedAtBefore(PaymentStatus.AUTHORIZING, globalWindow);
+                paymentRepository.findByPaymentStatusAndCreatedAtBefore(PaymentStatus.AUTHORIZING, globalWindow);
 
         log.info("Simulating payment for {} payments", candidates.size());
         if (candidates.isEmpty()) return;

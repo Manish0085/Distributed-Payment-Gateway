@@ -1,4 +1,4 @@
-package com.rozarpay.api_gateway_service.security;
+package com.razorpay.api_gateway_service.security;
 
 public class GatewayAuthenticationException extends RuntimeException{
 

@@ -90,7 +90,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenricException(Exception ex, HttpServletRequest request) {
-        log.warn("Genric Exception occurred on {} {}", request.getMethod(), request.getRequestURI());
+        log.warn("Genric Exception occurred on {} {} {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ErrorResponse.of("INTERNAL_ERROR", "The request body is missing or not correct"));
     }

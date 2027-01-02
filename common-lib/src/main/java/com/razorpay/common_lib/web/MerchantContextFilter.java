@@ -28,7 +28,7 @@ public class MerchantContextFilter extends OncePerRequestFilter {
         }
 
         String keyId = request.getHeader(KEY_ID_HEADER);
-        if (keyId != null || !keyId.isBlank()) {
+        if (keyId != null && !keyId.isBlank()) {
             merchantContext.setKeyId(keyId);
         }
 

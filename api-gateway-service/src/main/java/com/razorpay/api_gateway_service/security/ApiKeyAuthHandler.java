@@ -1,11 +1,11 @@
-package com.rozarpay.api_gateway_service.security;
+package com.razorpay.api_gateway_service.security;
 
 import com.razorpay.common_lib.cache.ApiKeyCache;
 import com.razorpay.common_lib.cache.ApiKeyCacheEntry;
 import com.razorpay.common_lib.exception.RateLimitException;
 import com.razorpay.common_lib.ratelimit.RateLimitResult;
 import com.razorpay.common_lib.ratelimit.RateLimiter;
-import com.rozarpay.api_gateway_service.client.ApiKeyLookupClient;
+import com.razorpay.api_gateway_service.client.ApiKeyLookupClient;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -16,8 +16,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 
-
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -28,7 +26,6 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-@FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 public class ApiKeyAuthHandler {
 
 //    app:
@@ -37,18 +34,18 @@ public class ApiKeyAuthHandler {
 //    use-case:
 //    api-key:
 //    request-per-minute: 2
-    @Value("app.rate-limit.use-case.api-key.request-per-minute:60")
+    @Value("${app.rate-limit.use-case.api-key.requests-per-minute:60}")
     int requestPerMinute;
 
-    static String BASIC_PREFIX = "Basic ";
-    static String SECRET_VERIFY_PREFIX = "apikey:secret-verified:";
-    static Duration SECRET_VERIFY_TTL = Duration.ofSeconds(30);
-    BCryptPasswordEncoder BCRYPT = new BCryptPasswordEncoder();
-    StringRedisTemplate stringRedisTemplate;
+    private final static String BASIC_PREFIX = "Basic ";
+    private final static String SECRET_VERIFY_PREFIX = "apikey:secret-verified:";
+    private final static Duration SECRET_VERIFY_TTL = Duration.ofSeconds(30);
+    private final BCryptPasswordEncoder BCRYPT = new BCryptPasswordEncoder();
+    private final StringRedisTemplate stringRedisTemplate;
 
-    ApiKeyCache apiKeyCache;
-    ApiKeyLookupClient apiKeyLookupClient;
-    RateLimiter rateLimiter;
+    private final ApiKeyCache apiKeyCache;
+    private final ApiKeyLookupClient apiKeyLookupClient;
+    private final RateLimiter rateLimiter;
 
     public Map<String, String> authenticate(String authHeader, HttpServletResponse response) {
         String[] credentials = decodeBasic(authHeader);

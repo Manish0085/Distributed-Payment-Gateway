@@ -4,8 +4,10 @@ package com.razorpay.operations_service;
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
@@ -13,6 +15,13 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableFeignClients
 @EnableSchedulerLock(defaultLockAtMostFor = "10m")
 @EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")
+@EntityScan(basePackages = {
+		"com.razorpay.operations_service.entity",
+		"com.razorpay.common_lib.entity"
+})
+@EnableJpaRepositories(basePackages = {
+		"com.razorpay.operations_service.repository"
+})
 public class OperationsServiceApplication {
 
 	public static void main(String[] args) {

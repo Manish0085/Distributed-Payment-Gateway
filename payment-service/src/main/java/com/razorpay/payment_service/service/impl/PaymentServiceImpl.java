@@ -77,7 +77,7 @@ public class PaymentServiceImpl implements PaymentService {
                 request.methodDetails()
         );
 
-        PaymentResult result;
+        PaymentResult result = null;
         try {
             result = paymentGatewayRouter.initiate(paymentRequest);
         } catch (Exception e) {

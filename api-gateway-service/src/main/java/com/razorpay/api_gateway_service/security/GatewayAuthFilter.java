@@ -1,4 +1,4 @@
-package com.rozarpay.api_gateway_service.security;
+package com.razorpay.api_gateway_service.security;
 
 import com.razorpay.common_lib.exception.RateLimitException;
 import jakarta.servlet.FilterChain;
@@ -39,6 +39,7 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
         log.info("Incoming request: {}", request.getRequestURI());
         if (publicRouteMatcher.isPublic(request.getRequestURI())) {
             filterChain.doFilter(request, response);
+            return;
         }
 
         String autHeader = request.getHeader("Authorization");

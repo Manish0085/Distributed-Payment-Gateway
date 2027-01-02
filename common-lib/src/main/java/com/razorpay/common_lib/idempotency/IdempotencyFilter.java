@@ -47,6 +47,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
 
         if (rawKey == null || rawKey.isBlank()) {
             filterChain.doFilter(request, response);
+            return;
         }
         UUID merchantId = merchantContext.getMerchantId();
 
@@ -74,7 +75,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
 
         ContentCachingResponseWrapper wrapper = new ContentCachingResponseWrapper(response);
         try {
-            filterChain.doFilter(request, response);
+            filterChain.doFilter(request, wrapper);
         } finally {
             int status = wrapper.getStatus();
             byte[] bodyBytes = wrapper.getContentAsByteArray();

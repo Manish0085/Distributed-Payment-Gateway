@@ -1,8 +1,8 @@
 package com.razorpay.merchant_service.entity;
 
-
 import com.razorpay.common_lib.entity.BaseEntity;
 import com.razorpay.common_lib.enums.Environment;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -13,23 +13,14 @@ import lombok.experimental.FieldDefaults;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * An API credential pair for a merchant. Each row is one key pair in one
- * {@link Environment} (TEST or LIVE).
- *
- * <p>{@code keyId} is public (e.g. {@code pg_live_AbC123xyz...}) and sent as the
- * username in Basic auth. The secret is shown once at creation; only its
- * SHA-256 hex digest is stored in {@code keySecretHash}.
- *
- * <p><b>Rotation:</b> rotating creates a NEW row. The old row gets
- * {@code rotatedAt} and {@code gracePeriodExpiresAt}; it stays valid until
- * that time, then must be rejected.
- */
 @Entity
 @Table(
         name = "api_key",
         indexes = {
-                    @Index(name = "idx_api_key_merchant__env", columnList = "merchant_id, environment, enabled")
+                @Index(
+                        name = "idx_api_key_merchant__env",
+                        columnList = "merchant_id, environment, enabled"
+                )
         }
 )
 @Getter
@@ -39,72 +30,96 @@ import java.util.UUID;
 @Builder
 @ToString(exclude = {"merchant", "keySecretHash"})
 @FieldDefaults(level = AccessLevel.PRIVATE)
+@Schema(
+        name = "ApiKey",
+        description = "Merchant API credential entity representing a public key identifier and its associated secret hash for TEST or LIVE environments."
+)
 public class ApiKey extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Schema(description = "Unique identifier of the API key", example = "550e8400-e29b-41d4-a716-446655440000")
     UUID id;
 
-    /** Owning merchant. Immutable after creation. */
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "merchant_id", nullable = false, updatable = false)
+    @Schema(description = "Merchant that owns this API credential")
     Merchant merchant;
 
-    /** Public key identifier, globally unique. Prefix must match the environment. */
     @NotBlank
     @Pattern(regexp = "^pg_(test|live)_[A-Za-z0-9]{14,32}$")
     @Column(name = "key_id", nullable = false, updatable = false, unique = true, length = 50)
+    @Schema(
+            description = "Public API key identifier. Its prefix indicates the environment.",
+            example = "pg_test_AbC123xyz45678"
+    )
     String keyId;
 
-    /** Lowercase hex SHA-256 of the secret (64 chars). Never the raw secret. */
     @NotBlank
     @Pattern(regexp = "^[0-9a-f]{64}$")
     @Column(name = "key_secret_hash", nullable = false, length = 100)
+    @Schema(
+            description = "Lowercase hexadecimal SHA-256 hash of the API secret. The raw secret is never stored.",
+            example = "a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef123456",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     String keySecretHash;
 
     @NotBlank
     @Pattern(regexp = "^[0-9a-f]{64}$")
     @Column(name = "previous_key_secret_hash", length = 100)
+    @Schema(
+            description = "SHA-256 hash of the previously used API secret, if available.",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     String previousKeySecretHash;
 
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false, length = 10)
+    @Schema(
+            description = "Environment associated with the API credential.",
+            example = "TEST",
+            allowableValues = {"TEST", "LIVE"}
+    )
     Environment environment;
 
-    /** Set to false to revoke the key immediately. */
     @Column(nullable = false)
     @Builder.Default
+    @Schema(
+            description = "Indicates whether the API key is enabled or revoked.",
+            example = "true"
+    )
     boolean enabled = true;
 
-    /** Last successful authentication (updated by a throttled query, not entity save). */
     @Column(name = "last_used_at")
+    @Schema(
+            description = "Timestamp of the last successful authentication using this API key.",
+            example = "2027-01-02T10:30:00Z"
+    )
     Instant lastUsedAt;
 
-    /** When this key was replaced by a newer one. Null if never rotated. */
     @Column(name = "rotated_at")
+    @Schema(
+            description = "Timestamp when this API key was replaced by a newer key. Null if never rotated.",
+            example = "2027-01-02T10:30:00Z"
+    )
     Instant rotatedAt;
 
-    /** After this instant a rotated key stops working. Requires rotatedAt. */
     @Column(name = "grace_period_expires_at")
+    @Schema(
+            description = "Timestamp after which a rotated API key is no longer valid.",
+            example = "2027-01-02T11:00:00Z"
+    )
     Instant gracePeriodExpiresAt;
 
-
-
+    @Schema(
+            description = "Indicates whether the API key is currently within its rotation grace period.",
+            example = "true"
+    )
     public boolean isGracePeriodExpiresAt() {
-        return gracePeriodExpiresAt != null && Instant.now().isBefore(getGracePeriodExpiresAt());
+        return gracePeriodExpiresAt != null
+                && Instant.now().isBefore(getGracePeriodExpiresAt());
     }
-//    @AssertTrue(message = "gracePeriodExpiresAt requires rotatedAt and must be after it")
-//    private boolean isGracePeriodValid() {
-//        if (gracePeriodExpiresAt == null) return true;
-//        return rotatedAt != null && gracePeriodExpiresAt.isAfter(rotatedAt);
-//    }
-//
-//    /** Single place to decide whether this key may authenticate a request right now. */
-//    public boolean isUsableAt(Instant now) {
-//        if (!enabled) return false;
-//        if (rotatedAt == null) return true;
-//        return gracePeriodExpiresAt != null && now.isBefore(gracePeriodExpiresAt);
-//    }
 }

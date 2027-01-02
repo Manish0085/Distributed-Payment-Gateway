@@ -38,22 +38,21 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 @Transactional(readOnly = true)
-@FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 public class OrderServiceImpl implements OrderService {
 
-    OrderRepository orderRepository;
-    PaymentRepository paymentRepository;
+    private final OrderRepository orderRepository;
+    private final PaymentRepository paymentRepository;
 
-    PaymentMapper paymentMapper;
-    CustomerServiceClient customerServiceClient;
+    private final PaymentMapper paymentMapper;
+    private final CustomerServiceClient customerServiceClient;
 
-    OutboxEventPublisher eventPublisher;
-    OrderPersistenceService orderPersistenceService;
+    private final OutboxEventPublisher eventPublisher;
+    private final OrderPersistenceService orderPersistenceService;
 
     @Value("${payment.order.default-order-expiry-seconds:30}")
-    private final int defaultOrderExpiryMinutes;
-    @Override
+    private int defaultOrderExpiryMinutes;
 
+    @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @CircuitBreaker(name = "merchant-service")
     @Retry(name = "merchant-service")

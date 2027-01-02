@@ -2,6 +2,7 @@ package com.razorpay.vault_service.entity;
 
 import com.razorpay.common_lib.entity.BaseEntity;
 import com.razorpay.common_lib.enums.CardBrand;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;
@@ -10,21 +11,6 @@ import lombok.experimental.FieldDefaults;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * A stored card, envelope-encrypted (AES-256-GCM).
- *
- * <p>{@code encryptedPan} = IV (12 bytes) || ciphertext || GCM tag, encrypted with a
- * per-card data key (DEK). {@code encryptedDek} is that DEK wrapped by a KMS-managed
- * key (KEK), identified by {@code kekKeyId} so keys can be rotated. Use {@code token}
- * as GCM associated data so a ciphertext can't be swapped between rows.
- *
- * <p><b>Never store the CVV/CVC</b>, even encrypted. It must not exist in this table or
- * any log.
- *
- * <p>Deletion is a crypto-shred: set {@code deletedAt} and null the PAN, DEK, KEK id and
- * fingerprint. The row stays so existing payments keep their last4/brand. This is
- * enforced by {@code chk_vault_card_secret_lifecycle}.
- */
 @Entity
 @Table(name = "vault_card")
 @Getter
@@ -34,94 +20,157 @@ import java.util.UUID;
 @Builder
 @ToString(exclude = {"encryptedPan", "encryptedDek", "fingerprint", "cardHolderName"})
 @FieldDefaults(level = AccessLevel.PRIVATE)
+@Schema(
+        name = "VaultCard",
+        description = "Represents a securely stored payment card with envelope-encrypted card data"
+)
 public class VaultCard extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Schema(
+            description = "Unique identifier of the stored card",
+            example = "550e8400-e29b-41d4-a716-446655440000",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     UUID id;
 
-//    /** Owning merchant. Immutable. Kept as a plain id so the vault module stays isolated. */
-//    @NotNull
-//    @Column(name = "merchant_id", nullable = false, updatable = false)
-//    UUID merchantId;
-//
-//    /** Owning customer. Null for one-time (guest) cards. Immutable. */
-//    @Column(name = "customer_id", updatable = false)
-//    UUID customerId;
-
-    /** Public reference handed to merchants instead of card data, e.g. tok_AbC123.... */
     @NotBlank
     @Pattern(regexp = "^tok_[A-Za-z0-9]{20,32}$")
     @Column(nullable = false, updatable = false, unique = true, length = 40)
+    @Schema(
+            description = "Public card reference provided to merchants instead of exposing card details",
+            example = "tok_AbC1234567890DefGhIjK",
+            maxLength = 40,
+            requiredMode = Schema.RequiredMode.REQUIRED,
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     String token;
 
-    /**
-     * HMAC-SHA256 (hex) of the PAN with a dedicated secret key, used to detect the same
-     * card saved twice. Never a plain hash: PANs are low-entropy and easy to brute-force.
-     */
     @Pattern(regexp = "^[0-9a-f]{64}$")
     @Column(length = 64)
+    @Schema(
+            description = "HMAC-SHA256 fingerprint of the PAN, used for duplicate-card detection. Never expose this value through public APIs.",
+            accessMode = Schema.AccessMode.WRITE_ONLY,
+            hidden = true
+    )
     String fingerprint;
 
-    /** Last four digits, safe to display. */
     @NotBlank
     @Pattern(regexp = "^[0-9]{4}$")
     @Column(name = "last_four", nullable = false, updatable = false, length = 4)
+    @Schema(
+            description = "Last four digits of the card number",
+            example = "4242",
+            pattern = "^[0-9]{4}$",
+            minLength = 4,
+            maxLength = 4,
+            requiredMode = Schema.RequiredMode.REQUIRED,
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     String lastFour;
 
-    /** First 6 or 8 digits (issuer identification number). */
     @NotBlank
     @Pattern(regexp = "^([0-9]{6}|[0-9]{8})$")
     @Column(nullable = false, updatable = false, length = 8)
+    @Schema(
+            description = "First 6 or 8 digits of the card number (Bank Identification Number)",
+            example = "424242",
+            requiredMode = Schema.RequiredMode.REQUIRED,
+            accessMode = Schema.AccessMode.WRITE_ONLY,
+            hidden = true
+    )
     String bin;
 
-    /** IV || ciphertext || tag. Null only after deletion. */
     @Column(name = "encrypted_pan", columnDefinition = "bytea")
+    @Schema(
+            description = "Envelope-encrypted PAN containing IV, ciphertext and authentication tag. Null after crypto-shredding.",
+            hidden = true
+    )
     byte[] encryptedPan;
 
-    /** DEK wrapped by the KMS key. Null only after deletion. */
     @Column(name = "encrypted_dek", columnDefinition = "bytea")
+    @Schema(
+            description = "Data encryption key wrapped by the KMS-managed key. Null after crypto-shredding.",
+            hidden = true
+    )
     byte[] encryptedDek;
 
-    /** KMS key id/version that wrapped the DEK; needed for decryption and rotation. */
     @Size(max = 200)
     @Column(name = "kek_key_id", length = 200)
+    @Schema(
+            description = "Identifier or version of the KMS key used to wrap the data encryption key",
+            maxLength = 200,
+            hidden = true
+    )
     String kekKeyId;
 
     @NotNull
     @Column(nullable = false, updatable = false, length = 20)
     @Enumerated(EnumType.STRING)
+    @Schema(
+            description = "Card network or brand",
+            example = "VISA",
+            requiredMode = Schema.RequiredMode.REQUIRED,
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     CardBrand brand;
 
-    /** 1-12. */
     @NotNull
-    @Min(1) @Max(12)
+    @Min(1)
+    @Max(12)
     @Column(name = "expiry_month", nullable = false)
+    @Schema(
+            description = "Card expiry month",
+            example = "12",
+            minimum = "1",
+            maximum = "12",
+            requiredMode = Schema.RequiredMode.REQUIRED
+    )
     Integer expiryMonth;
 
-    /** Four-digit year. */
     @NotNull
-    @Min(2000) @Max(2099)
+    @Min(2000)
+    @Max(2099)
     @Column(name = "expiry_year", nullable = false)
+    @Schema(
+            description = "Four-digit card expiry year",
+            example = "2029",
+            minimum = "2000",
+            maximum = "2099",
+            requiredMode = Schema.RequiredMode.REQUIRED
+    )
     Integer expiryYear;
 
-    /** Name printed on the card (PII). */
     @Size(max = 100)
     @Column(name = "card_holder_name", length = 100)
+    @Schema(
+            description = "Name printed on the card. Contains personally identifiable information.",
+            example = "JOHN DOE",
+            maxLength = 100,
+            accessMode = Schema.AccessMode.WRITE_ONLY
+    )
     String cardHolderName;
 
-    /** Soft-delete marker. Set together with nulling all secret columns. */
     @Column(name = "deleted_at")
+    @Schema(
+            description = "Timestamp when the card was crypto-shredded. Null while the card remains active.",
+            example = "2027-01-03T11:30:00Z",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     Instant deletedAt;
 
     @AssertTrue(message = "Live cards need PAN, DEK, KEK id and fingerprint; deleted cards must have none")
+    @Schema(hidden = true)
     private boolean isSecretLifecycleConsistent() {
         boolean hasAll = encryptedPan != null && encryptedPan.length > 0
                 && encryptedDek != null && encryptedDek.length > 0
                 && kekKeyId != null && !kekKeyId.isBlank()
                 && fingerprint != null;
+
         boolean hasNone = encryptedPan == null && encryptedDek == null
                 && kekKeyId == null && fingerprint == null;
+
         return deletedAt == null ? hasAll : hasNone;
     }
 
@@ -130,7 +179,9 @@ public class VaultCard extends BaseEntity {
     void normalize() {
         if (cardHolderName != null) {
             cardHolderName = cardHolderName.trim();
-            if (cardHolderName.isEmpty()) cardHolderName = null;
+            if (cardHolderName.isEmpty()) {
+                cardHolderName = null;
+            }
         }
     }
 }

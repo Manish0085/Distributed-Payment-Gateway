@@ -6,7 +6,9 @@ spring:
     import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
 
 
-
+payment:
+  order:
+    default-order-expiry-seconds: 30
 
 
 

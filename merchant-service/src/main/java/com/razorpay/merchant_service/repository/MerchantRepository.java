@@ -13,6 +13,6 @@ import java.util.UUID;
 public interface MerchantRepository extends JpaRepository<Merchant, UUID> {
     boolean existsByEmail(String email);
 
-    List<Merchant> findByStatus(MerchantStatus active);
+    List<Merchant> findByMerchantStatus(MerchantStatus active);
 }
 

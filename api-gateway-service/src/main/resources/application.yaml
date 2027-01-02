@@ -3,4 +3,33 @@ spring:
     name: api-gateway-service
 
   config:
-    import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+
+  cloud:
+    service-registry:
+      auto-registration:
+        enabled: true
+
+eureka:
+  client:
+    enabled: true
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+  instance:
+    prefer-ip-address: true
+
+
+jwt:
+  secret-key: aa2VlIdo7DmPff40d6ySBVy612KK98H3f9onx3p5p68
+
+#logging:
+#  level:
+#    com.netflix.discovery: TRACE
+#    com.netflix.eureka: DEBUG
+#    org.springframework.cloud.netflix.eureka: TRACE
+#    org.springframework.cloud.client.serviceregistry: DEBUG
+#    org.springframework.boot.autoconfigure: DEBUG

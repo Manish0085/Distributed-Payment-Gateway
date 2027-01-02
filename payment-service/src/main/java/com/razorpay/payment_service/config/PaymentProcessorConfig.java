@@ -25,7 +25,7 @@ public class PaymentProcessorConfig {
 
 
     @Bean
-    public Map<PaymentMethod, PaymentProcessor> paymentAdapterMap() {
+    public Map<PaymentMethod, PaymentProcessor> paymentProcessorMap() {
         return Map.of(
                 PaymentMethod.CARD, cardPaymentProcessor,
                 PaymentMethod.UPI, upiPaymentProcessor,

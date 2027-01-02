@@ -23,7 +23,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     Optional<Payment> findByIdAndMerchantId(UUID paymentId, UUID merchantId);
 
-    List<Payment> findByStatusAndCreatedAtBefore(PaymentStatus authorizing, Instant globalWindow);
+    List<Payment> findByPaymentStatusAndCreatedAtBefore(PaymentStatus authorizing, Instant globalWindow);
 
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -35,7 +35,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     Optional<Payment> findByIdForUpdate(UUID paymentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from Payment p where p.merchantId = :merchantId and p.payment_status = :status and p.settledAt is null")
+    @Query("select p from Payment p where p.merchantId = :merchantId and p.paymentStatus = :status and p.settledAt is null")
     List<Payment> findByMerchantIdAndPaymentStatusForUpdate(UUID merchantId, PaymentStatus status);
 
     Optional<Payment> findByMerchantIdAndIdempotencyKey(UUID merchantId, String idempotencyKey);

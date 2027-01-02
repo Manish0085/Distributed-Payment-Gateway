@@ -25,7 +25,7 @@ public class OutboxPoller {
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final KafkaProperties kafkaProperties;
 
-    @Scheduled(fixedDelay = 5000)
+    @Scheduled(fixedDelay = 60000)
     @SchedulerLock(name = "operations-service-outbox-pollar", lockAtMostFor = "1m", lockAtLeastFor = "1s")
     public void poll() {
 

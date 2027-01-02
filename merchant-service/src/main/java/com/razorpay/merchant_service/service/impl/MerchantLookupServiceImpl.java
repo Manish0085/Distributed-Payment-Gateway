@@ -45,7 +45,7 @@ public class MerchantLookupServiceImpl implements MerchantLookupService {
 
     @Override
     public List<UUID> listActiveMerchantIds() {
-        return merchantRepository.findByStatus(MerchantStatus.ACTIVE)
+        return merchantRepository.findByMerchantStatus(MerchantStatus.ACTIVE)
                 .stream()
                 .map(merchant -> merchant.getId())
                 .toList();

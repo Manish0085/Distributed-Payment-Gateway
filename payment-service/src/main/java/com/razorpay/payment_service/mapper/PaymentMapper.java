@@ -1,6 +1,5 @@
 package com.razorpay.payment_service.mapper;
 
-
 import com.razorpay.payment_service.dto.response.PaymentResponse;
 import com.razorpay.payment_service.entity.Payment;
 import org.mapstruct.Mapper;
@@ -10,6 +9,5 @@ import org.mapstruct.MappingConstants;
 public interface PaymentMapper {
 
     PaymentResponse toResponse(Payment payment);
-
 
 }

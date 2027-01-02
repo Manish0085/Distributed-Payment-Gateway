@@ -1,8 +1,8 @@
 package com.razorpay.merchant_service.entity;
 
-
 import com.razorpay.common_lib.entity.BaseEntity;
 import com.razorpay.common_lib.enums.UserRole;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -13,16 +13,6 @@ import lombok.experimental.FieldDefaults;
 
 import java.util.UUID;
 
-/**
- * A dashboard login belonging to a merchant (or a platform-level admin).
- *
- * <p>Merchant-scoped roles must reference a {@link Merchant}; platform roles
- * (e.g. ADMIN, SUPPORT) have a null merchant. This is enforced by the
- * {@code chk_app_user_role_merchant} DB constraint.
- *
- * <p><b>Security:</b> {@code passwordHash} holds a BCrypt/Argon2 hash only.
- * Never expose this entity from a controller; map it to a response DTO.
- */
 @Entity
 @Table(
         name = "app_user",
@@ -37,41 +27,64 @@ import java.util.UUID;
 @Builder
 @ToString(exclude = {"passwordHash", "merchant"})
 @FieldDefaults(level = AccessLevel.PRIVATE)
+@Schema(
+        name = "AppUser",
+        description = "Dashboard user entity representing a merchant-associated user or a platform-level administrator."
+)
 public class AppUser extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Schema(
+            description = "Unique identifier of the application user.",
+            example = "550e8400-e29b-41d4-a716-446655440000"
+    )
     UUID id;
 
-    /** Owning merchant. Null only for platform-level users. */
     @ManyToOne(fetch = FetchType.LAZY)
-//    @JoinColumn(name = "merchant_id", foreignKey = @ForeignKey(name = "fk_app_user_merchant"))
     @JoinColumn(name = "merchant_id")
+    @Schema(
+            description = "Merchant associated with the user. Null for platform-level users.",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     Merchant merchant;
 
-    /** Login email. Stored lowercase, unique across all users. */
     @NotBlank
     @Email
     @Size(max = 254)
     @Column(nullable = false, unique = true, length = 254)
+    @Schema(
+            description = "Unique login email address of the user. Stored in lowercase.",
+            example = "merchant@example.com",
+            maxLength = 254,
+            requiredMode = Schema.RequiredMode.REQUIRED
+    )
     String email;
 
-    /** Password hash (BCrypt is 60 chars). The raw password is validated in the request DTO, never here. */
     @NotBlank
     @Size(max = 100)
     @Column(name = "password_hash", nullable = false, length = 100)
+    @Schema(
+            description = "BCrypt or Argon2 password hash. Raw passwords must never be exposed through API responses.",
+            example = "$2a$10$exampleHashedPassword",
+            accessMode = Schema.AccessMode.WRITE_ONLY,
+            maxLength = 100
+    )
     String passwordHash;
 
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
+    @Schema(
+            description = "Role assigned to the application user, determining dashboard permissions.",
+            example = "ADMIN",
+            requiredMode = Schema.RequiredMode.REQUIRED
+    )
     UserRole role;
-
 
     @PrePersist
     @PreUpdate
     void normalize() {
         if (email != null) email = email.trim().toLowerCase();
     }
-
 }

@@ -22,7 +22,7 @@ public class BankSettlementCallbackSimulator {
     private final SettlementTransactionExecutor settlementTransactionExecutor;
     private final String UTR_PREFIX = "UTR_";
 
-    @Scheduled(fixedDelayString = "5000")
+    @Scheduled(fixedDelayString = "60000")
     @SchedulerLock(name = "operations-service-bank-settlement-simulator", lockAtMostFor = "2h", lockAtLeastFor = "1m")
     public void process() {
         List<Settlement> settlements = settlementRepository.findByStatus(SettlementStatus.TRANSFER_PENDING);
